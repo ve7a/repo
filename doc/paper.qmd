@@ -1,11 +1,10 @@
 ---
 title: |
-  | A Minimal Research Project Template
-  | An Illustrative Example in R
+  | Replicating the Evolution of 10-K Length
+  | Evidence from Provided SEC Filing Metadata
 author:
-  - name: Course Template
-    email: your.name@example.com
-    affiliation: Your University
+  - name: Vera Skoraya
+    affiliation: Humboldt-Universität zu Berlin
 date: last-modified
 date-format: long
 execute:
@@ -13,7 +12,7 @@ execute:
   message: false
   warning: false
 abstract: |
-  | \vfill This paper demonstrates a minimal reproducible R workflow for class assignments. The project uses a tiny `mtcars` example, but preserves the basic logic of a larger empirical workflow: data are pulled, prepared, analyzed, serialized to disk, and then imported into the paper as prepared results.
+  | \vfill This paper replicates and extends a central descriptive result from Dyer, Lang, and Stice-Lawrence [-@Dyer2017]. Using the provided 10-K word count dataset, I document how average 10-K length evolves over time and discuss key research design choices behind the replication.
   | \vspace{6cm}
 bibliography: references.bib
 format:
@@ -25,7 +24,6 @@ format:
 fontsize: 11pt
 ident: yes
 header-includes:
-  - \usepackage[nolists]{endfloat}
   - \usepackage{setspace}\doublespacing
   - \setlength{\parindent}{4em}
   - \setlength{\parskip}{0em}
@@ -47,79 +45,79 @@ library(knitr)
 library(ggplot2)
 
 results <- readRDS("../output/rct-project-template-results.rds")
+
+sample_selection_table <- results$sample_selection_table
 descriptive_table <- results$descriptive_table
-scatter_figure <- results$scatter_figure
+word_count_figure <- results$word_count_figure
 table_note <- results$table_note
 highlights <- results$highlights
 
-render_table <- function(data, note) {
-  table_lines <- capture.output(
-    kable(
-      data,
-      format = "latex",
-      booktabs = TRUE,
-      linesep = "",
-      align = c("l", "r", "r", "r", "r")
-    )
-  )
-
-  latex_table <- c(
-    "\\begin{threeparttable}",
-    table_lines,
-    "\\begin{tablenotes}[flushleft]",
-    "\\setlength{\\labelsep}{0pt}",
-    paste0("\\item \\emph{Note}: ", note),
-    "\\end{tablenotes}",
-    "\\end{threeparttable}"
-  )
-
-  cat(paste(latex_table, collapse = "\n"))
-}
 ```
 
 \pagebreak
 
 # Introduction
 
-This repository is the R version of a barebones project template for class assignments. It keeps the moving parts of a larger workflow visible while staying small enough to understand in one sitting. Data move through a pull step, a preparation step, an analysis step, and finally into a paper that reads saved results rather than re-running the analytical pipeline. The paper structure is intentionally compact, but it already includes standard scholarly features such as citations and a bibliography [@Wickham2014].
+This paper replicates and extends a central descriptive result from Dyer, Lang, and Stice-Lawrence (2017), who document that U.S. 10-K reports increased substantially in length over time. The goal is to reproduce the general time-series pattern of Figure 1, Panel A using the provided filing-level word count dataset.
 
-# Data
+# Data and sample selection
 
-The example uses the built-in `mtcars` dataset. In this template, `code/R/pull_data.R` writes a raw object to `data/pulled/`, `code/R/prep_data.R` creates a prepared analysis dataset in `data/generated/`, and `code/R/run_analysis.R` reads that prepared dataset to create the final analytical objects stored in `output/`.
+The analysis uses the provided `10k_word_counts.csv` dataset. The file contains filing-level SEC metadata and a `word_count` variable for 10-K filings. I do not use additional data.
 
-The prepared sample contains `r highlights$sample_size` observations. Average fuel efficiency is `r highlights$avg_mpg` miles per gallon, average horsepower is `r highlights$avg_horsepower`, and the heaviest vehicle in the sample is `r highlights$heaviest_model`.
+The main preparation choices are as follows. First, I keep only observations with successful downloads because failed downloads do not provide usable filing text. Second, I drop observations with missing or non-positive word counts because these observations cannot measure disclosure length. Third, I use `filing_year`, derived from `filing_date`, as the time variable because Dyer et al. (2017) analyze SEC filings over filing years. In the provided data, early filing years before 2000 are sparse, so the figure uses a stable filing-year window.
 
-# Analysis
+```{r}
+#| label: tbl-sample
+#| tbl-cap: Sample selection for the 10-K word count analysis.
+kable(sample_selection_table, booktabs = TRUE)
+```
 
-The analysis step estimates a simple linear model of miles per gallon as a function of vehicle weight and transmission type. The goal is not substantive complexity. The goal is to show how a project can separate raw data handling, preparation, analysis, and reporting into distinct scripts that produce durable artifacts.
+The final figure sample contains `r format(highlights$figure_sample_size, big.mark = ",")` filings and covers filing years `r highlights$first_year` to `r highlights$last_year`.
+
+```{r}
+#| label: tbl-descriptive
+#| tbl-cap: Summary statistics of the 10-K word count dataset.
+kable(descriptive_table, booktabs = TRUE)
+```
+The distribution of word counts is right-skewed, as indicated by the mean exceeding the median.
+
+# Research Design & Analysis
+
+To replicate Figure 1, Panel A in spirit, I aggregate the filing-level data by filing year and calculate the yearly mean word count. This follows the descriptive approach in Dyer et al. (2017), where the focus is on how the average length of 10-K filings evolves over time.
+
+I restrict the sample to filing years 2000–2025. This ensures a stable time series and avoids early and late years with sparse observations that could distort the time trend.
+
+As a small extension, I also report the yearly median word count and the interquartile range. The median is less sensitive to extreme values, while the interquartile range provides information on dispersion. Together, these measures help assess whether the increase in disclosure length reflects a broad shift in filings rather than being driven only by unusually long reports.
+This approach follows Dyer et al. (2017), who analyze disclosure length over time using aggregated annual statistics.
 
 # Results
 
-```{r, results="asis"}
-#| label: tbl-summary
-#| tbl-cap: Descriptive statistics by transmission show that manual cars in the prepared sample are lighter and more fuel efficient on average.
-render_table(descriptive_table, table_note)
-```
-
 ```{r}
-#| label: fig-weight
-#| fig-cap: Fuel efficiency declines with vehicle weight in the prepared sample, with manual cars concentrated among the lighter and more efficient models.
+#| label: fig-word-count
+#| fig-cap: Evolution of 10-K length over time. The solid line reports the yearly mean word count and the dashed line reports the yearly median word count.
 #| out-width: 85%
-scatter_figure
+word_count_figure
 ```
 
-The fitted model implies a `r highlights$weight_slope` mpg change for an additional 1,000 pounds of vehicle weight. The coefficient on manual transmission is `r highlights$manual_effect` mpg. `r highlights$interpretation`
+
+The average 10-K word count increases from approximately `r format(highlights$first_year_mean, big.mark = ",")` words in `r highlights$first_year` to approximately `r format(highlights$last_year_mean, big.mark = ",")` words in `r highlights$last_year`. The median also increases over the sample period, from approximately `r format(highlights$first_year_median, big.mark = ",")` words to approximately `r format(highlights$last_year_median, big.mark = ",")` words.
+The number of filings per year remains relatively stable, suggesting that the observed increase is not driven by sample composition.
+Compared to the original paper, the levels of word counts differ and the sample period is extended. 
+In addition, the inclusion of median and interquartile range provides additional information on the distribution of filing lengths, which is not shown in the original figure.
+
+# Comparison with Dyer et al. (2017)
+
+The increase in 10-K length over time is consistent with Dyer et al. (2017). 
+Importantly, the original paper shows that this increase is primarily driven 
+by regulatory disclosure requirements, rather than by voluntary expansion of 
+informative content.
 
 # Conclusion
 
-This repository is intentionally small, but it is meant to be built on. Students can replace the toy data step, extend the preparation logic, add richer analysis, and continue writing in the same paper structure without changing the overall workflow shape.
-
-A visible placeholder remains here for the in-class GitHub edit if needed: `YOUR NAME – summary`.
+Using the provided 10-K word count data, I document a clear increase in 10-K length over time. The result is consistent with the main descriptive pattern in Dyer, Lang, and Stice-Lawrence (2017), while the median extension suggests that the increase reflects a broader shift in disclosure length rather than only extreme observations.
 
 \pagebreak
 
 # References {-}
-\setlength{\parindent}{-0.2in}
-\setlength{\leftskip}{0.2in}
-\setlength{\parskip}{8pt}
-\noindent
+::: {#refs}
+:::
